@@ -3,11 +3,10 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SerkleLoader } from '@/components/ui/SerkleLoader';
 import { useWalletActivity } from '@/hooks/useWalletHistory';
-import { walletDate, walletShortDate } from '@/lib/walletHistory';
+import { transactionTypeLabels, walletDate, walletShortDate } from '@/lib/walletHistory';
 import { WalletPaymentHistory, type WalletPaymentCheck } from './WalletPaymentHistory';
 import { WalletEmptyState } from './WalletEmptyState';
 
-export const transactionTypeLabels:Record<string,string>={topup:'Top up',tip_sent:'Tip sent',tip_received:'Tip received',purchase:'Purchase',sale:'Sale',event_payment:'Event payment',event_earned:'Event earnings',service_payment:'Service payment',service_earned:'Service earnings',subscription:'Subscription',withdrawal:'Withdrawal',refund:'Refund',premium_unlock:'Premium unlock',premium_earning:'Premium earnings'};
 export function WalletHistoryTab({userId,check}: {userId?:string;check:WalletPaymentCheck}) {
   const activity=useWalletActivity(userId);
   const transactions=activity.data?.pages.flatMap(page=>page.items) || [];

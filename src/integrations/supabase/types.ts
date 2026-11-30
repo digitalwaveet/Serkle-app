@@ -4848,6 +4848,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_admin_coin_holder_activity: {
+        Args: { _user_id: string; _before_sequence?: string; _limit?: number }
+        Returns: Json
+      }
       get_admin_coin_holdings: {
         Args: { _before_balance?: number; _before_user_id?: string; _limit?: number }
         Returns: Json

@@ -98,6 +98,14 @@ const client = `
             items: holders.slice(start, start + args._limit + 1),
           } };
         }
+        if (name === 'get_admin_coin_holder_activity') return { data: {
+          user_id: args._user_id, balance: 65, total_earned: 65, total_spent: 0, baseline: null,
+          integrity: { status: 'balanced', expectedBalance: 65 },
+          items: [{ sequence: '2', created_at: '2026-11-28T14:04:49Z', amount: 10, type: 'topup',
+            description: 'Verified Chapa top-up', balance_after: 65, payment_ref: 'serkle-paid' },
+          { sequence: '1', created_at: '2026-11-28T10:19:30Z', amount: 50, type: 'tip_received',
+            description: 'Star gift on comment', balance_after: 55, sender_username: 'tipper' }],
+        } };
         if (name === 'get_admin_payment_diagnostics') return { data: {
           status: 'pending', mode: 'live', kind: 'topup', checkout_state: 'ready', checkout_return_seen_at: null,
           verified_at: null, provider_reference: null, last_error_code: 'provider_timeout', review_code: null,
@@ -310,6 +318,17 @@ test('wallet operations shows live coin circulation and pages through the highes
     await section.getByRole('button', { name: 'Next' }).click();
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list.getByRole('listitem').first()).toContainText('Wallet user 11');
+    const holder = list.getByRole('button', { name: /Wallet user 11/ });
+    await holder.click();
+    const wallet = page.getByRole('dialog', { name: 'Wallet activity' });
+    await expect(wallet.getByText('Wallet user 11 · @walletuser11')).toBeVisible();
+    await expect(wallet.getByText('Star gift on comment')).toBeVisible();
+    await expect(wallet.getByText('From @tipper')).toBeVisible();
+    await expect(wallet.getByText('Chapa reference serkle-paid')).toBeVisible();
+    await expect(wallet.getByText('Wallet and ledger balance agree.')).toBeVisible();
+    assert.equal(await wallet.evaluate(element => element.scrollWidth <= element.clientWidth), true);
+    await page.keyboard.press('Escape');
+    await expect(holder).toBeFocused();
     await expect(section.getByRole('button', { name: 'Next' })).toBeDisabled();
     await page.getByRole('button', { name: 'Test payments' }).click();
     await expect(section.getByText('11,340', { exact: true })).toBeVisible();

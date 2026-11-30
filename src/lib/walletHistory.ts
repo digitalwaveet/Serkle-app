@@ -1,4 +1,10 @@
 export type WalletMode = 'all' | 'live' | 'test';
+export const transactionTypeLabels: Record<string, string> = {
+  topup: 'Top up', tip_sent: 'Tip sent', tip_received: 'Tip received', purchase: 'Purchase', sale: 'Sale',
+  event_payment: 'Event payment', event_earned: 'Event earnings', service_payment: 'Service payment',
+  service_earned: 'Service earnings', subscription: 'Subscription', withdrawal: 'Withdrawal', refund: 'Refund',
+  premium_unlock: 'Premium unlock', premium_earning: 'Premium earnings',
+};
 export interface WalletCursor { created_at: string; id: string }
 export interface WalletPayment {
   id: string; tx_ref: string; amount: number; currency: string; mode: 'live' | 'test';

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Coins, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import AdminCoinHolderDialog from './AdminCoinHolderDialog';
 
 const PAGE_SIZE = 10;
 type Cursor = { balance: number; user_id: string };
@@ -17,6 +18,9 @@ const formatCount = (value: string) => BigInt(value).toLocaleString();
 
 export default function AdminCoinHoldings({ userId }: { userId: string }) {
   const [cursors, setCursors] = useState<Cursor[]>([]);
+  const [selectedHolder, setSelectedHolder] = useState<Holder | null>(null);
+  const holderButton = useRef<HTMLButtonElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
   const cursor = cursors[cursors.length - 1];
   const holdings = useQuery({
     queryKey: ['admin', 'coin-holdings', userId, cursor?.balance, cursor?.user_id],
@@ -52,7 +56,7 @@ export default function AdminCoinHoldings({ userId }: { userId: string }) {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Spendable coins in user wallets across Serkle.</p>
         </div>
-        <Button variant="outline" size="sm" disabled={holdings.isFetching} onClick={() => {
+        <Button ref={refreshButton} variant="outline" size="sm" disabled={holdings.isFetching} onClick={() => {
           if (cursors.length) setCursors([]);
           else void holdings.refetch();
         }}>
@@ -81,15 +85,20 @@ export default function AdminCoinHoldings({ userId }: { userId: string }) {
         {items.length ? (
           <ol className="mt-2 divide-y px-4 sm:px-5" aria-label="Coin holders ranked by balance" start={cursors.length * PAGE_SIZE + 1}>
             {items.map((holder, index) => (
-              <li className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 py-3 sm:gap-4" key={holder.user_id}>
-                <span aria-hidden="true" className="text-sm tabular-nums text-muted-foreground">{cursors.length * PAGE_SIZE + index + 1}</span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{holder.name?.trim() || holder.username?.trim() || 'Wallet holder'}</p>
-                  <p className="truncate text-xs text-muted-foreground" title={holder.username ? `@${holder.username}` : holder.user_id}>
-                    {holder.username ? `@${holder.username}` : holder.user_id}
-                  </p>
-                </div>
-                <p className="whitespace-nowrap text-sm font-semibold tabular-nums">{holder.balance.toLocaleString()} <span className="font-normal text-muted-foreground">coins</span></p>
+              <li key={holder.user_id}>
+                <button type="button" aria-haspopup="dialog"
+                  className="grid w-full grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-md py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4"
+                  onClick={event => { holderButton.current = event.currentTarget; setSelectedHolder(holder); }}>
+                  <span aria-hidden="true" className="text-sm tabular-nums text-muted-foreground">{cursors.length * PAGE_SIZE + index + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{holder.name?.trim() || holder.username?.trim() || 'Wallet holder'}</span>
+                    <span className="block truncate text-xs text-muted-foreground" title={holder.username ? `@${holder.username}` : holder.user_id}>
+                      {holder.username ? `@${holder.username}` : holder.user_id}
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{holder.balance.toLocaleString()} <span className="font-normal text-muted-foreground">coins</span></span>
+                  <ChevronRight size={16} className="text-muted-foreground" aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ol>
@@ -111,6 +120,10 @@ export default function AdminCoinHoldings({ userId }: { userId: string }) {
           </nav>
         )}
       </>}
+      {selectedHolder && <AdminCoinHolderDialog holder={selectedHolder} adminId={userId}
+        onClose={() => setSelectedHolder(null)} restoreFocus={() => {
+          (holderButton.current?.isConnected ? holderButton.current : refreshButton.current)?.focus();
+        }} />}
     </section>
   );
 }

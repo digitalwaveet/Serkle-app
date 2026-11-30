@@ -151,6 +151,59 @@ before(async () => {
   `);
 });
 
+async function verifyCoinHolderActivity() {
+  const holder = id(106);
+  const receipt = id(107);
+  const pending = id(108);
+  const tip = id(109);
+  await db.exec('RESET ROLE');
+  await db.exec(`
+    ALTER TABLE public.coin_wallets ADD COLUMN total_spent integer NOT NULL DEFAULT 0;
+    CREATE TABLE public.coin_transactions (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, created_at timestamptz DEFAULT now(),
+      amount integer, type text, description text, balance_after integer, reference_id uuid, operation_id uuid
+    );
+    CREATE TABLE public.wallet_tip_requests (id uuid PRIMARY KEY, user_id uuid, status text);
+    ALTER TABLE public.profiles ADD UNIQUE (id);
+    INSERT INTO public.profiles(id) SELECT user_id FROM public.coin_wallets ON CONFLICT (id) DO NOTHING;
+  `);
+  const audit = await migration('20261105160000_wallet_payment_audit.sql');
+  await db.exec(audit.match(/CREATE FUNCTION public\.wallet_event_immutable\(\)[\s\S]*?\$\$;/)![0]);
+  await db.exec(await migration('20261105162000_wallet_ledger_integrity.sql'));
+  await db.exec(await migration('20261128190000_admin_coin_holder_activity.sql'));
+  await db.exec(`BEGIN;
+    INSERT INTO profiles(id,name,username) VALUES ('${holder}','Coin holder','holder');
+    UPDATE profiles SET name='Tip sender',username='tipper' WHERE id='${member}';
+    INSERT INTO coin_wallets(user_id,balance,total_earned) VALUES ('${holder}',65,65);
+    INSERT INTO chapa_payment_intents(id,user_id,tx_ref,kind,amount,status) VALUES
+      ('${receipt}','${holder}','serkle-paid','topup',10,'succeeded'),
+      ('${pending}','${holder}','serkle-pending','topup',50,'pending');
+    INSERT INTO wallet_tip_requests VALUES ('${tip}','${member}','completed');
+    INSERT INTO coin_transactions(user_id,amount,type,description,balance_after,reference_id,operation_id) VALUES
+      ('${holder}',5,'tip_received','Tip',5,NULL,NULL),
+      ('${holder}',50,'tip_received','Star gift on comment',55,NULL,'${tip}'),
+      ('${holder}',10,'topup','Verified Chapa top-up',65,'${receipt}',NULL);
+    COMMIT;`);
+  const activity = async (cursor: string | null = null, limit = 2) => (await db.query<{ result: any }>(
+    'SELECT get_admin_coin_holder_activity($1,$2,$3) result', [holder, cursor, limit],
+  )).rows[0].result;
+  for (const user of [admin, moderator, member, holder, null]) {
+    await asUser(user, user ? 'authenticated' : 'anon');
+    await assert.rejects(activity(), { code: '42501' });
+  }
+  await asUser(superAdmin);
+  await assert.rejects(activity('0'), { code: '22023' });
+  const first = await activity();
+  assert.equal(first.balance, 65);
+  assert.equal(first.integrity.expectedBalance, 65);
+  assert.equal(first.integrity.status, 'balanced');
+  assert.equal(first.baseline, null);
+  assert.deepEqual(first.items.map((entry: any) => [entry.amount, entry.payment_ref, entry.sender_username]), [
+    [10, 'serkle-paid', null], [50, null, 'tipper'], [5, null, null],
+  ]);
+  assert.deepEqual((await activity(first.items[1].sequence)).items.map((entry: any) => entry.amount), [5]);
+}
+
 after(() => db.close());
 
 test('anonymous, unassigned and moderator sessions cannot use the admin endpoints', async () => {
@@ -431,3 +484,5 @@ test('coin circulation uses positive wallet balances, preserves tied ranks and r
   const last = await readHoldings(second.items[0].balance, second.items[0].user_id, 1);
   assert.deepEqual(last.items.map((item: any) => item.user_id), [holderC]);
 });
+
+test('coin holder activity reconciles tips and Chapa credits and restricts access', verifyCoinHolderActivity);
