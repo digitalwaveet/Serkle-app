@@ -8,16 +8,17 @@ import { useUser } from '@/contexts/UserContext';
 import { useAdminSnapshot } from '@/hooks/useAdminSnapshot';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { checkBrowserServices, checkPlatformServices } from '@/lib/platformHealthProbes';
+import { platformServiceLabels, type PlatformService, type ProbeResult } from '../../../supabase/functions/_shared/platformHealth';
 
-const unchecked = [
-  'Realtime updates', 'Storage and media', 'Edge Functions', 'Email and SMS delivery',
-  'Push delivery', 'Payment provider and webhooks', 'Maps and location services', 'Live video delivery',
-];
+const refreshInterval = 60_000;
+const services = Object.entries(platformServiceLabels) as [PlatformService, string][];
 
-function CheckRow({ label, status, detail }: {
+function CheckRow({ label, status, detail, checkedAt }: {
   label: string;
-  status: 'Passed' | 'Unavailable' | 'Checking' | 'Not checked';
+  status: ProbeResult['status'] | 'Checking';
   detail?: string;
+  checkedAt?: number;
 }) {
   const Icon = status === 'Passed' ? CircleCheck : status === 'Unavailable' ? CircleAlert : status === 'Checking' ? Activity : CircleMinus;
   return (
@@ -26,6 +27,9 @@ function CheckRow({ label, status, detail }: {
       <div className="min-w-0 flex-1 basis-32">
         <p className="text-sm font-medium">{label}</p>
         {detail && <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p>}
+        {checkedAt && <time className="mt-0.5 block text-xs text-muted-foreground" dateTime={new Date(checkedAt).toISOString()}>
+          Checked {new Date(checkedAt).toLocaleTimeString()}
+        </time>}
       </div>
       <Badge variant={status === 'Unavailable' ? 'destructive' : 'outline'}>{status}</Badge>
     </li>
@@ -37,6 +41,23 @@ export default function AdminPlatformHealth() {
   const userId = session?.user.id;
   const snapshot = useAdminSnapshot();
   const { adminRole } = useAdminAuth();
+  const serviceQuery = {
+    enabled: Boolean(userId && adminRole),
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+    refetchInterval: refreshInterval,
+  } as const;
+  const backend = useQuery({
+    ...serviceQuery,
+    queryKey: ['admin', 'backend-health', userId],
+    queryFn: ({ signal }) => checkPlatformServices(signal),
+  });
+  const browser = useQuery({
+    ...serviceQuery,
+    queryKey: ['admin', 'browser-health', userId],
+    queryFn: checkBrowserServices,
+  });
   const auth = useQuery({
     queryKey: ['admin', 'auth-check', userId],
     enabled: Boolean(userId),
@@ -50,18 +71,42 @@ export default function AdminPlatformHealth() {
       return Date.now();
     },
   });
-  const checking = snapshot.isFetching || auth.isFetching;
+  const checking = snapshot.isFetching || auth.isFetching || backend.isFetching || browser.isFetching;
+  const getServiceResult = (id: PlatformService): { status: ProbeResult['status'] | 'Checking'; detail?: string; checkedAt?: number } | undefined => {
+    if (id === 'maps') {
+      if (browser.isPending || backend.isPending) return { status: 'Checking' } as const;
+      const map = browser.isError ? undefined : browser.data?.maps;
+      const location = backend.isError ? undefined : backend.data?.location;
+      const passes = Number(map?.status === 'Passed') + Number(location?.status === 'Passed');
+      return {
+        status: passes === 2 ? 'Passed' : passes === 1 ? 'Limited' : 'Unavailable',
+        detail: `${map?.detail ?? 'Mapbox check could not run.'} ${location?.detail ?? 'Geocoder status could not be checked.'}`,
+        checkedAt: Math.max(browser.errorUpdatedAt, backend.errorUpdatedAt, map?.checkedAt ?? 0, location?.checkedAt ?? 0),
+      } as const;
+    }
+    const clientCheck = id === 'realtime' || id === 'video';
+    const query = clientCheck ? browser : backend;
+    if (query.isPending) return { status: 'Checking' } as const;
+    if (query.isError) return {
+      status: 'Unavailable',
+      detail: clientCheck ? 'The browser checks could not run.' : backend.error?.message,
+      checkedAt: query.errorUpdatedAt,
+    } as const;
+    return id === 'realtime' || id === 'video' ? browser.data?.[id] : backend.data?.[id];
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Platform health</h1>
-          <p className="text-sm text-muted-foreground">Results from requests made by this admin session.</p>
+          <p className="text-sm text-muted-foreground">Service checks refresh every minute while this page is visible.</p>
         </div>
         <Button variant="outline" className="h-11 bg-card" disabled={checking} onClick={() => {
           void snapshot.refetch();
           void auth.refetch();
+          void backend.refetch();
+          void browser.refetch();
         }}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           {checking ? 'Checking…' : 'Run checks'}
@@ -91,10 +136,14 @@ export default function AdminPlatformHealth() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-lg">Service monitoring coverage</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-lg">Live service checks</CardTitle></CardHeader>
         <CardContent>
           <ul className="divide-y">
-            {unchecked.map((label) => <CheckRow key={label} label={label} status="Not checked" />)}
+            {services.map(([id, label]) => {
+              const result = getServiceResult(id);
+              return <CheckRow key={id} label={label} status={result?.status ?? 'Checking'}
+                detail={result?.detail} checkedAt={result?.checkedAt} />;
+            })}
           </ul>
           {adminRole === 'super_admin' && (
             <Link to="/admin/wallet" className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">

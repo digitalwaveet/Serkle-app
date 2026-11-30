@@ -1,3 +1,5 @@
+import type { AppErrorContext } from '../../lib/appErrorContext'
+
 export type Json =
   | string
   | number
@@ -5,6 +7,26 @@ export type Json =
   | null
   | { [key: string]: Json | undefined }
   | Json[]
+
+export type AppErrorRecord = {
+  id: number
+  account_id: string
+  session_id: string
+  received_at: string
+  source: string
+  code: string
+  screen: string
+  browser: string
+  endpoint: string | null
+  method: string | null
+  http_status: number | null
+  duration_ms: number | null
+  frame: string | null
+  app_version: string | null
+  context?: AppErrorContext | null
+  account_name?: string | null
+  account_username?: string | null
+}
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -4930,6 +4952,14 @@ export type Database = {
       review_admin_expert_request: {
         Args: { _request_id: string; _status: string; _expected_updated_at: string; _notes?: string }
         Returns: undefined
+      }
+      get_admin_app_errors: {
+        Args: { _source?: string; _account?: string; _session?: string }
+        Returns: AppErrorRecord[]
+      }
+      get_admin_app_errors_with_context: {
+        Args: { _source?: string; _account?: string; _session?: string; _device?: string }
+        Returns: AppErrorRecord[]
       }
       get_admin_operational_snapshot: { Args: Record<never, never>; Returns: Json }
       resolve_admin_content_review: {

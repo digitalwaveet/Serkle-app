@@ -1,3 +1,4 @@
+import { configureAppErrorTracking, setAppErrorAccount } from './lib/appErrorTracking'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
@@ -5,6 +6,14 @@ import { setFilePickerActive } from './utils/cacheManager'
 import { initTheme } from './hooks/useDarkMode'
 import { registerSW } from 'virtual:pwa-register'
 import { clearRouteRecoveryMarker, recoverStaleApp } from './utils/routeRecovery'
+import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './integrations/supabase/client'
+
+if (import.meta.env.PROD) {
+  configureAppErrorTracking(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    setAppErrorAccount(session?.user.id, session?.access_token);
+  });
+}
 
 if (import.meta.env.DEV) {
   // A development service worker can keep serving stale lazy chunks after

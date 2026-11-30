@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { type TabKey } from '@/hooks/useAppNav';
 import { usePersistedNavState } from '@/hooks/usePersistedNavState';
+import { registerAppErrorArea, type AppArea } from '@/lib/appErrorContext';
 import Header from '../components/Header';
 import StoriesBar from '../components/StoriesBar';
 import { FeedView } from '../components/FeedView';
@@ -15,6 +16,11 @@ import { InstallPrompt } from '../components/InstallPrompt';
 import Circles from './Circles';
 import Shop from './Shop';
 import Safe from './Safe';
+
+const tabAreas: Record<TabKey, AppArea> = {
+  home: 'Feed', circles: 'Circles', add: 'Publishing', ask: 'Ask',
+  safe: 'Safety', shop: 'Shop', messages: 'Messages',
+};
 
 const Index = () => {
   const location = useLocation();
@@ -32,6 +38,13 @@ const Index = () => {
   const [headerSettingsOpen, setHeaderSettingsOpen] = useState(false);
   const [headerWalletOpen, setHeaderWalletOpen] = useState(false);
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
+
+  useEffect(() => registerAppErrorArea(activeTab === 'home' && feedMode === 'relax' ? 'Relax' : tabAreas[activeTab]), [activeTab, feedMode]);
+  useEffect(() => {
+    const overlay = openGoLive ? 'Live video' : openCreate ? 'Publishing' : headerWalletOpen ? 'Wallet'
+      : headerNotificationsOpen ? 'Notifications' : headerSettingsOpen ? 'Settings' : headerProfileOpen ? 'Profile' : undefined;
+    if (overlay) return registerAppErrorArea(overlay, true);
+  }, [openGoLive, openCreate, headerWalletOpen, headerNotificationsOpen, headerSettingsOpen, headerProfileOpen]);
 
   // Restore scroll when returning to the page
   useEffect(() => {

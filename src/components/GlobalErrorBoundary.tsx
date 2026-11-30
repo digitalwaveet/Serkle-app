@@ -2,6 +2,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { isRouteLoadError, recoverStaleApp, reloadAppPage } from '@/utils/routeRecovery';
 import { isFilePickerActive } from '@/utils/cacheManager';
 import { isDexieDecryptionError, recoverCorruptedEncryptedCache } from '@/lib/db';
+import { reportAppError } from '@/lib/appErrorTracking';
 
 interface Props {
   children: ReactNode;
@@ -27,7 +28,7 @@ class GlobalErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     this.setState({ errorInfo });
-    // TODO: Send to error tracking service (Sentry, etc.)
+    reportAppError('render', error);
     console.error('[GlobalErrorBoundary] Uncaught error:', error, errorInfo);
     if (isDexieDecryptionError(error) && !this.decryptionAutoRecoverAttempted) {
       this.decryptionAutoRecoverAttempted = true;

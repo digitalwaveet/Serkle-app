@@ -68,6 +68,10 @@ verify_jwt = true
 [functions.chapa-admin]
 verify_jwt = false
 
+# The handler verifies the user's token and checks the current platform role.
+[functions.admin-platform-health]
+verify_jwt = false
+
 # The image gateway verifies the user's JWT with Auth or checks a dedicated
 # maintenance secret. This also supports the newer publishable API keys.
 [functions.image-previews]

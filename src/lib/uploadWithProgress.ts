@@ -1,3 +1,5 @@
+import { trackUploadRequest } from './appErrorTracking.ts';
+
 export type UploadProgressHandler = (percent: number) => void;
 
 export interface ResumableUploadInput {
@@ -100,6 +102,7 @@ export async function uploadFileWithProgress(
 
   await new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
+    const reportFailure = trackUploadRequest(data.signedUrl);
     let settled = false;
 
     const finish = (callback: () => void) => {
@@ -123,11 +126,18 @@ export async function uploadFileWithProgress(
       if (request.status >= 200 && request.status < 300) {
         finish(resolve);
       } else {
+        reportFailure(request.status);
         finish(() => reject(new Error(uploadErrorMessage(request))));
       }
     });
-    request.addEventListener('error', () => finish(() => reject(new Error('Network error while uploading'))));
-    request.addEventListener('timeout', () => finish(() => reject(new Error('Upload timed out. Check your connection and retry.'))));
+    request.addEventListener('error', () => {
+      reportFailure();
+      finish(() => reject(new Error('Network error while uploading')));
+    });
+    request.addEventListener('timeout', () => {
+      reportFailure(undefined, true);
+      finish(() => reject(new Error('Upload timed out. Check your connection and retry.')));
+    });
     request.addEventListener('abort', () => finish(() => reject(new DOMException('Upload cancelled', 'AbortError'))));
     signal?.addEventListener('abort', abort, { once: true });
 

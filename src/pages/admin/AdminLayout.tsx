@@ -17,6 +17,7 @@ const sections: { label: string; links: { label: string; path: string; icon: Luc
     { label: 'Overview', path: 'dashboard', icon: LayoutDashboard },
     { label: 'Alerts', path: 'alerts', icon: Bell },
     { label: 'Platform health', path: 'platform-health', icon: HeartPulse },
+    { label: 'App errors', path: 'app-errors', icon: Activity },
     { label: 'Wallet operations', path: 'wallet', icon: Wallet, superAdmin: true },
     { label: 'Audit log', path: 'audit-log', icon: ScrollText },
   ] },

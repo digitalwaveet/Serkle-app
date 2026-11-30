@@ -7,6 +7,7 @@ import { SerkleLoader } from '@/components/ui/SerkleLoader';
 import { useCoinWallet } from '@/hooks/useCoinWallet';
 import { useUser } from '@/contexts/UserContext';
 import { pendingChapaReference, topUpState } from '@/lib/chapaPayments';
+import { registerAppErrorArea } from '@/lib/appErrorContext';
 import { WalletHistoryTab } from './WalletHistoryTab';
 import { WalletTopUpTab } from './WalletTopUpTab';
 import { WalletWithdrawTab } from './WalletWithdrawTab';
@@ -26,6 +27,10 @@ const WalletModal = ({ isOpen, onClose }: WalletModalProps) => {
   const [isVerifying,setIsVerifying] = useState(false);
   const checking = useRef(false);
   const [notice,setNotice] = useState<{title:string;message:string;tone:string}|null>(null);
+
+  useEffect(() => {
+    if (isOpen) return registerAppErrorArea('Wallet', true);
+  }, [isOpen]);
 
   const checkOnReturn = useCallback(async () => {
     const reference = pendingChapaReference(user?.id);

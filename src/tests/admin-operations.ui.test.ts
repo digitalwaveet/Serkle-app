@@ -18,6 +18,7 @@ const fixture = `
   import AdminLayout from '/src/pages/admin/AdminLayout.tsx';
   import AdminDashboard from '/src/pages/admin/AdminDashboard.tsx';
   import AdminPlatformHealth from '/src/pages/admin/AdminPlatformHealth.tsx';
+  import AdminAppErrors from '/src/pages/admin/AdminAppErrors.tsx';
   import AdminWalletOperations from '/src/pages/admin/AdminWalletOperations.tsx';
   import '/src/index.css';
 
@@ -32,6 +33,7 @@ const fixture = `
             h(Route, { path: '/admin', element: h(AdminRoute, {}, h(AdminLayout)) },
               h(Route, { path: 'dashboard', element: h(AdminDashboard) }),
               h(Route, { path: 'platform-health', element: h(AdminPlatformHealth) }),
+              h(Route, { path: 'app-errors', element: h(AdminAppErrors) }),
               h(Route, { path: 'wallet', element: h(AdminWalletOperations) })
             ),
             h(Route, { path: '/login', element: h('h1', {}, 'Sign in') })
@@ -62,12 +64,22 @@ const client = `
   let activeMode = 'test';
   let withdrawalChecked = false;
   let latestReview = null;
+  let healthRuns = 0;
   const counts = Object.fromEntries([
     'profiles', 'banned_profiles', 'posts', 'videos', 'stories', 'comments', 'messages',
     'circles', 'questions', 'orders', 'live_streams', 'pending_reports', 'pending_appeals',
     'pending_reviews', 'open_disputes', 'active_sos',
   ].map(key => [key, key === 'pending_reports' ? 6 : 0]));
   export const supabase = {
+    channel() {
+      let receive;
+      return {
+        on(_type, _filter, callback) { receive = callback; return this; },
+        subscribe(callback) { queueMicrotask(() => callback('SUBSCRIBED')); return this; },
+        async send({ payload }) { receive({ payload }); return 'ok'; },
+      };
+    },
+    async removeChannel() {},
     from() {
       let account;
       return {
@@ -87,6 +99,23 @@ const client = `
         return Promise.resolve({ data: { sent_at: latestReview.created_at } });
       }
       return { async abortSignal() {
+        if (name === 'get_admin_app_errors_with_context') {
+          const entry = {
+            id: 1, account_id: '0e965425-6676-41d7-999d-5b8408529357',
+            session_id: '2b23efb2-6992-4aa4-87d6-a3c8053b6c26',
+            received_at: '2026-11-27T11:35:00Z', source: 'fetch', code: 'http_error',
+            screen: 'publish', browser: 'Safari', endpoint: 'storage', method: 'PUT', http_status: 503, duration_ms: 380,
+            account_name: 'Test Member', account_username: 'testmember',
+            context: { device_id: '8fd73473-f287-420a-bb56-f00e13a56b05', device_type: 'Phone',
+              os: 'iOS', os_version: '18.3', model: 'iPhone', browser_version: '18.3',
+              area: 'Publishing', route: '/create/:type', runtime: 'Installed web app', viewport: '390x844',
+              operation: 'Signed media upload', online: true, app_uptime_ms: 92000 },
+          };
+          const unmatched = args._source === 'console' ||
+            (args._session && args._session !== entry.session_id) ||
+            (args._device && (args._device !== entry.context.device_id || args._account !== entry.account_id));
+          return { data: unmatched ? [] : [entry] };
+        }
         if (name === 'get_admin_coin_holdings') {
           if (query.has('holdings-error')) return { error: new Error('Holdings unavailable') };
           const holders = Array.from({length: 12}, (_, i) => ({
@@ -129,7 +158,21 @@ const client = `
         } };
       } };
     },
-    functions: { async invoke(name, { body }) {
+    functions: { async invoke(name, { body } = {}) {
+      if (name === 'admin-platform-health') {
+        const run = ++healthRuns;
+        if (run > 1) return { error: new Error('Health backend timed out') };
+        const result = (status, detail) => ({ status, detail, checkedAt: Date.now(), elapsedMs: 5 });
+        return { data: {
+          storage: result('Passed', 'Public test file returned data.'),
+          edge: result('Passed', 'Edge Function responded.'),
+          messaging: result('Limited', 'SMTP responded.'),
+          push: result('Limited', 'Delivery was not verified.'),
+          payments: result('Limited', 'Chapa API accepted the bank-list request.'),
+          location: result('Passed', 'Geocoder is healthy.'),
+        } };
+      }
+      if (name === 'get-mapbox-token') return { error: new Error('Mapbox unavailable') };
       if (name !== 'chapa-admin') throw new Error('Unexpected function');
       if (body.action === 'check_withdrawal') {
         withdrawalChecked = true;
@@ -149,13 +192,18 @@ before(async () => {
     cacheDir: 'node_modules/.vite-admin-operations-ui',
     resolve: { alias: { '@': fileURLToPath(new URL('../', import.meta.url)) } },
     optimizeDeps: {
-      entries: ['src/components/AdminRoute.tsx', 'src/pages/admin/Admin{Layout,Dashboard,PlatformHealth,WalletOperations}.tsx'],
-      include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client', 'react-router-dom', '@tanstack/react-query'],
+      entries: ['src/components/AdminRoute.tsx', 'src/pages/admin/Admin{Layout,Dashboard,PlatformHealth,AppErrors,WalletOperations}.tsx', 'src/lib/appErrorTracking.ts'],
+      include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom/client', 'react-router-dom', '@tanstack/react-query', '@capacitor/core', '@capacitor/app'],
     },
     server: { host: '127.0.0.1', port: 8898, strictPort: true, hmr: false, watch: null },
     plugins: [{
       name: 'admin-operations-fixture',
       enforce: 'pre',
+      transform(code, id) {
+        if (id.replace(/\\/g, '/').endsWith('/src/lib/appErrorTracking.ts')) {
+          return code.replace('import.meta.env?.PROD', 'true');
+        }
+      },
       resolveId(id) {
         const path = id.replace(/\\/g, '/');
         if (path === '/admin-operations-fixture.js') return '\0admin-operations-fixture';
@@ -190,6 +238,7 @@ after(async () => {
 
 async function adminPage(query: string) {
   const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await page.addInitScript(() => { Object.defineProperty(window, 'RTCPeerConnection', { value: undefined }); });
   await page.route('**/*', (route) => route.request().url().startsWith(`${base}/`) ? route.continue() : route.abort());
   page.on('pageerror', (error) => process.stderr.write(`${error.message}\n`));
   await page.goto(`${base}/admin-operations-test?${query}`, { waitUntil: 'commit' });
@@ -212,13 +261,102 @@ test('role check retries, renders verified counts on mobile and drops access aft
   }
 });
 
-test('health passes authentication while leaving a failed database request and unchecked services visible', async () => {
+test('health shows live service results and reruns probes despite a failed database snapshot', async () => {
   const page = await adminPage('account=super&path=/admin/platform-health&snapshot-error');
   try {
     await expect(page.getByRole('heading', { name: 'Platform health' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('listitem').filter({ hasText: 'Admin database request' })).toContainText('Unavailable');
     await expect(page.getByRole('listitem').filter({ hasText: 'Authentication session' })).toContainText('Passed');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Payment provider and webhooks' })).toContainText('Not checked');
+    const row = (label: string) => page.getByRole('listitem').filter({ hasText: label });
+    await expect(row('Realtime updates')).toContainText('Passed');
+    await expect(row('Storage and media')).toContainText('Passed');
+    await expect(row('Edge Functions')).toContainText('Passed');
+    await expect(row('Email and SMS delivery')).toContainText('Limited');
+    await expect(row('Push delivery')).toContainText('Limited');
+    await expect(row('Payment provider and webhooks')).toContainText('Chapa API accepted the bank-list request.');
+    await expect(row('Maps and location services')).toContainText('Limited');
+    await expect(row('Live video delivery')).toContainText('Limited');
+    await expect(row('Storage and media').locator('time')).toBeVisible();
+    await page.getByRole('button', { name: 'Run checks', exact: true }).click();
+    await expect(row('Edge Functions')).toContainText('Unavailable');
+    await expect(row('Realtime updates')).toContainText('Passed');
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('app errors filters reports and opens account and session context', async () => {
+  const page = await adminPage('account=admin&path=/admin/app-errors');
+  try {
+    await page.getByRole('button', { name: /HTTP error 503/ }).click({ timeout: 30_000 });
+    const dialog = page.getByRole('dialog', { name: 'HTTP error 503' });
+    await expect(dialog.getByText('storage')).toBeVisible();
+    await expect(dialog.getByText('380 ms')).toBeVisible();
+    await expect(dialog.getByText('Test Member · @testmember')).toBeVisible();
+    await expect(dialog.getByText('iOS 18.3')).toBeVisible();
+    await expect(dialog.getByText('Installed web app')).toBeVisible();
+    await expect(dialog.getByText('/create/:type')).toBeVisible();
+    await expect(dialog.getByText('Signed media upload')).toBeVisible();
+    await expect(dialog.getByText('1m 32s')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Errors from this device' }).click();
+    await expect(page.getByRole('button', { name: 'Clear device filter' })).toBeVisible();
+    await page.getByRole('button', { name: /HTTP error 503/ }).click();
+    await dialog.getByRole('button', { name: 'Errors from this session' }).click();
+    await expect(page.getByRole('button', { name: 'Clear session filter' })).toBeVisible();
+    await page.getByRole('button', { name: 'Console', exact: true }).click();
+    await expect(page.getByText('No errors match these filters.')).toBeVisible();
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('native collector batches console and HTTP failures without raw user data', async () => {
+  const page = await adminPage('account=admin');
+  try {
+    let resolveReport: (report: unknown) => void;
+    const report = new Promise<unknown>((resolve) => { resolveReport = resolve; });
+    await page.route('**/rest/v1/rpc/report_app_errors', async (route) => {
+      resolveReport(route.request().postDataJSON());
+      await route.fulfill({ status: 204 });
+    });
+    await page.route('**/functions/v1/chapa-verify?*', (route) => route.fulfill({ status: 502, body: 'private response' }));
+    await page.evaluate(async (moduleUrl) => {
+      Object.defineProperty(navigator, 'userAgent', {
+        value: 'Mozilla/5.0 (Linux; Android 15; Test Device) Chrome/129.0.0.0 Mobile Safari/537.36',
+      });
+      Object.defineProperty(navigator, 'userAgentData', {
+        value: { mobile: true, getHighEntropyValues: async () => ({ model: 'Test Device', platformVersion: '15.0.0' }) },
+      });
+      history.replaceState(null, '', '/circle/private-id/post/private-post?key=private-query');
+      const tracking = await import(moduleUrl);
+      tracking.configureAppErrorTracking(location.origin, 'test-publishable-key');
+      tracking.setAppErrorAccount('test-account', 'test-access-token');
+      console.error('private console message', { nested: 'private console object' });
+      const response = fetch('/functions/v1/chapa-verify?secret=private-query', {
+        method: 'POST',
+        body: 'private request',
+      });
+      history.replaceState(null, '', '/messages');
+      await response;
+      window.dispatchEvent(new Event('online'));
+    }, '/src/lib/appErrorTracking.ts');
+    const batch = await Promise.race([
+      report,
+      page.waitForTimeout(6000).then(() => { throw new Error('No diagnostic batch was submitted'); }),
+    ]) as { _session: string; _events: Array<Record<string, unknown> & { context: Record<string, unknown> }> };
+    assert.match(batch._session, /^[\da-f-]{36}$/i);
+    assert.equal(batch._events.some((event) => event.source === 'console' && event.code === 'app_error'), true);
+    assert.equal(batch._events.some((event) => event.source === 'fetch' && event.endpoint === 'checkout' &&
+      event.method === 'POST' && event.http_status === 502), true);
+    const requestContext = batch._events.find((event) => event.source === 'fetch')?.context;
+    assert.equal(requestContext?.area, 'Circle post');
+    assert.equal(requestContext?.route, '/circle/:id/post/:id');
+    assert.equal(requestContext?.operation, 'Verify checkout');
+    assert.equal(requestContext?.os, 'Android');
+    assert.equal(requestContext?.browser_version, '129.0.0.0');
+    assert.equal(requestContext?.model, 'Test Device');
+    assert.equal(requestContext?.device_id, await page.evaluate(() => localStorage.getItem('serkle-diagnostics-device:test-account')));
+    assert.doesNotMatch(JSON.stringify(batch), /private|test-access-token|test-account/);
   } finally {
     await page.context().close();
   }
