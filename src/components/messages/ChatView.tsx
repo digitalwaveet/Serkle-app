@@ -27,6 +27,7 @@ import { useUnreadCount } from "@/hooks/useUnreadCount";
 import { messageCount } from "@/lib/messagingPresentation";
 import MessageBadge from "./MessageBadge";
 import "./messages.css";
+import { MessagingState } from "./MessagingState";
 import MessageDeliveryStatus from "./MessageDeliveryStatus";
 import { useVisibleChatEnd } from "@/hooks/useVisibleChatEnd";
 import {
@@ -1059,7 +1060,7 @@ const ChatView: React.FC<ChatViewProps> = ({
       </div>
 
       {/* Messages */}
-      {syncError && (
+      {syncError && visibleMessages.length > 0 && (
         <div
           role="alert"
           className="msg-sync-error flex items-center justify-between gap-3 border-b border-border bg-muted px-4 py-2 text-sm"
@@ -1121,13 +1122,12 @@ const ChatView: React.FC<ChatViewProps> = ({
               <SerkleLoader label="Loading messages" showText />
             </div>
           ) : visibleMessages.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-center px-4">
-              <div className="animate-fade-in">
-                <p className="text-muted-foreground text-sm">
-                  No messages yet. Start the conversation!
-                </p>
-              </div>
-            </div>
+            <MessagingState
+              illustrated
+              title={syncError ? "Messages couldn’t load" : "No messages yet"}
+              description={syncError ? "Check your connection and try loading this conversation again." : "Send a message to start the conversation."}
+              onRetry={syncError ? () => void refetch() : undefined}
+            />
           ) : (
             groupedMessages.map((group, groupIdx) => {
               // Determine the leading message ID for this group

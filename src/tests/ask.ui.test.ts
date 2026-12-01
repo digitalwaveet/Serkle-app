@@ -741,6 +741,21 @@ test("AI badges reflect stored ready metadata and generation failure remains exp
     await page.context().close();
   }
 });
+test("home feed uses the attached illustration and recovers from an initial failure", async () => {
+  const page = await askPage("home-feed-retry", "/ask/home-feed");
+  try {
+    const illustration = page.locator('img[src*="empty-feed.svg"]');
+    await expect(page.getByText("Your feed couldn’t load", { exact: true })).toBeVisible();
+    await expect(illustration).toHaveJSProperty("complete", true);
+    assert.ok(await illustration.evaluate((img: HTMLImageElement) => img.naturalWidth > 0));
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("No posts yet", { exact: true })).toBeVisible();
+    await expect(illustration).toBeVisible();
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("activity and feed distinguish loading, failures, empty results and unknown statistics", async () => {
   for (const [scenario, path, label] of [
     ["loading", "/ask", "Loading questions"],
@@ -766,6 +781,11 @@ test("activity and feed distinguish loading, failures, empty results and unknown
       await expect(
         page.getByRole("heading", { name: title, exact: true }),
       ).toBeVisible();
+      if (path === "/ask") {
+        const illustration = page.locator('img[src*="no-questions.svg"]');
+        await expect(illustration).toHaveJSProperty("complete", true);
+        assert.ok(await illustration.evaluate((img: HTMLImageElement) => img.naturalWidth > 0));
+      }
     } finally {
       await page.context().close();
     }

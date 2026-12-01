@@ -55,7 +55,7 @@ const conv = (id: string, name: string, isGroup = false, unread = 0) => ({
   last_message_sender_id: me,
   unread_count: unread,
 });
-let conversations = scenario.includes("empty")
+let conversations = scenario === "empty" || scenario === "sync-error-empty"
   ? []
   : [
       conv(dm, "Hana Tesfaye", false, 3),
@@ -186,7 +186,7 @@ export function useConversations() {
     conversations,
     isLoading: scenario === "loading",
     isSyncing: false,
-    error: scenario === "sync-error" ? new Error("Sample offline") : null,
+    error: scenario.startsWith("sync-error") ? new Error("Sample offline") : null,
     refetch: () => action("refresh", null),
   };
 }
@@ -232,7 +232,7 @@ export function useMessages(id: string) {
   observe();
   return {
     messages:
-      scenario === "chat-empty"
+      scenario === "chat-empty" || scenario === "chat-error-empty"
         ? []
         : messages.map((m) => ({ ...m, conversation_id: id })),
     isLoading: false,
@@ -242,7 +242,7 @@ export function useMessages(id: string) {
     showMessage: async (messageId: string) => {
       await action("show-message", messageId);
     },
-    error: scenario === "chat-error" ? new Error("Sample unavailable") : null,
+    error: scenario.startsWith("chat-error") ? new Error("Sample unavailable") : null,
     refetch: () => action("refresh-chat", id),
   };
 }

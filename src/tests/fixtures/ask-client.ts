@@ -612,7 +612,16 @@ class Builder {
 }
 export const SUPABASE_URL = "https://example.test";
 export const SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+let homeFeedRequests = 0;
 export const supabase = {
+  rpc: async (name: string) => {
+    if (name !== "get_feed_posts") throw new Error(`Unexpected RPC: ${name}`);
+    homeFeedRequests++;
+    return {
+      data: [],
+      error: scenario === "home-feed-retry" && homeFeedRequests === 1 ? new Error("Feed unavailable") : null,
+    };
+  },
   auth: {
     getUser: async () => ({
       data: { user: scenario === "auth-error" ? null : fixture.user },

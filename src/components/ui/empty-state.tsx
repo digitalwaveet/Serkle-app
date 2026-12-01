@@ -9,6 +9,7 @@ interface EmptyStateProps {
   imageSrc?: string | null;
   /** Accessible label for the illustration. */
   imageAlt?: string;
+  imageClassName?: string;
   /** Explains why the page is empty. */
   title: string;
   /** Explains what happens next or what the user can do. */
@@ -33,6 +34,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   icon: Icon,
   imageSrc = DEFAULT_IMAGE,
   imageAlt = 'Empty state illustration',
+  imageClassName = 'w-32 h-32 sm:w-40 sm:h-40',
   title,
   description,
   actionLabel,
@@ -44,7 +46,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <div className={`flex flex-col items-center justify-center py-16 px-6 text-center space-y-4 ${className}`}>
       {imageSrc ? (
-        <img src={imageSrc} alt={imageAlt} className="w-32 h-32 sm:w-40 sm:h-40" />
+        <img src={imageSrc} alt={imageAlt} className={imageClassName} />
       ) : Icon ? (
         <div className="p-4 rounded-full bg-primary/10">
           <Icon className="size-8 text-primary" />

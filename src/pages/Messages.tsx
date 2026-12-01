@@ -118,6 +118,7 @@ export default function Messages() {
   const selected = conversations.find(
     (c) => c.conversation_id === conversationId,
   );
+  const inboxUnavailable = Boolean(error && conversations.length === 0);
   const select = (id: string) => navigate(`/messages/${id}`);
   const retryOpen = () => {
     openingKey.current = "";
@@ -225,7 +226,7 @@ export default function Messages() {
                 </button>
               </div>
             )}
-            {error && (
+            {error && !inboxUnavailable && (
               <div className="msg-error mx-4" role="alert">
                 Conversations couldn’t be refreshed. Saved conversations are
                 still available.
@@ -238,20 +239,30 @@ export default function Messages() {
                 </button>
               </div>
             )}
-            <ConversationsList
-              conversations={conversations}
-              selectedConversationId={conversationId || null}
-              onSelectConversation={select}
-              isLoading={isLoading || opening}
-              currentUserId={user.id}
-              search={search}
-              filter={filter}
-            />
+            {inboxUnavailable ? (
+              <MessagingState
+                illustrated
+                title="Messages couldn’t load"
+                description="Check your connection and try loading your conversations again."
+                onRetry={() => void refetch()}
+                retrying={isSyncing}
+              />
+            ) : (
+              <ConversationsList
+                conversations={conversations}
+                selectedConversationId={conversationId || null}
+                onSelectConversation={select}
+                isLoading={isLoading || opening}
+                currentUserId={user.id}
+                search={search}
+                filter={filter}
+              />
+            )}
             <div className="msg-sync-note">
               {!online ? (
                 <>
                   <WifiOff aria-hidden="true" />
-                  Offline · Showing saved conversations
+                  {conversations.length ? "Offline · Showing saved conversations" : "Offline"}
                 </>
               ) : isSyncing ? (
                 "Refreshing conversations…"
@@ -294,8 +305,9 @@ export default function Messages() {
               <MessagingLoading />
             ) : (
               <MessagingState
-                title="Conversation unavailable"
-                description="This conversation may no longer be available to your account."
+                illustrated={Boolean(error)}
+                title={error ? "Conversation couldn’t load" : "Conversation unavailable"}
+                description={error ? "Check your connection and try opening this conversation again." : "This conversation may no longer be available to your account."}
                 onRetry={() => void refetch()}
               />
             )

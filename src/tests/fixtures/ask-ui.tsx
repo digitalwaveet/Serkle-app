@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { NavigationProvider } from "@/contexts/NavigationContext";
 import Ask from "@/pages/Ask";
+import { FeedView } from "@/components/FeedView";
 import AskProfile from "@/pages/AskProfile";
 import QuestionDetail from "@/pages/QuestionDetail";
 import { AnonymousStoryModal } from "@/components/ask/AnonymousStoryModal";
@@ -90,6 +91,7 @@ function App() {
         <Route path="/ask/profile" element={<AskProfile />} />
         <Route path="/ask/question/:questionId" element={<QuestionDetail />} />
         <Route path="/ask/components" element={<Gallery />} />
+        <Route path="/ask/home-feed" element={<FeedView />} />
         <Route path="*" element={<main>Destination</main>} />
       </Routes>
       <p hidden data-testid="ask-current-path">

@@ -12,21 +12,26 @@ export function QuestionFeed({ filter, searchQuery, categoryFilter }: Props) {
   const {
     data: questions,
     isLoading,
+    isFetching,
+    isPaused,
     error,
     refetch,
   } = useQuestions(filter, 0, 20, searchQuery, categoryFilter);
   if (isLoading) return <AskLoading />;
-  if (error && !questions?.length)
+  if ((error || isPaused) && !questions?.length)
     return (
       <AskState
+        illustrated
         title="Questions couldn’t be loaded"
-        description="Your community’s questions are still there. Try loading them again."
+        description="Check your connection and try loading the questions again."
         onRetry={() => void refetch()}
+        retrying={isFetching}
       />
     );
   if (!questions?.length)
     return (
       <AskState
+        illustrated
         title={
           searchQuery
             ? "No matching questions"

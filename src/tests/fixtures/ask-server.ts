@@ -18,6 +18,7 @@ export async function startAskServer() {
         "react",
         "react-dom/client",
         "react-router-dom",
+        "dompurify",
         "@tanstack/react-query",
         "@radix-ui/react-dialog",
         "@radix-ui/react-radio-group",
@@ -35,6 +36,7 @@ export async function startAskServer() {
         enforce: "pre",
         resolveId(raw) {
           const path = raw.replace(/\\/g, "/");
+          if (path === "./PostCard") return "\0ask-feed-post";
           if (
             raw === "virtual:ask-client" ||
             /\/(?:contexts\/UserContext|integrations\/supabase\/client|hooks\/(?:useQuestions|useAnswers|useThreadUpdates|useQuestionBookmarks|useStoryFollowers|useExpertProfiles|useExpertAnswers|useAskHistory|usePresence|useUserPosts|useConversations|useUnreadCount|useCircleInvitations))(?:\.tsx?)?$/.test(
@@ -46,6 +48,7 @@ export async function startAskServer() {
             return "\0ask-stub:" + path.split("/").at(-1);
         },
         async load(id) {
+          if (id === "\0ask-feed-post") return "export default function PostCard(){ return null; }";
           if (id === "\0ask-client")
             return (
               await transformWithEsbuild(source, "ask-client.ts", {

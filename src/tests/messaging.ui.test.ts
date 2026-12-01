@@ -938,6 +938,31 @@ test("media upload failure retains preview and retry uses the existing upload an
     await page.context().close();
   }
 });
+test("inbox and chat show the attached illustration for empty data and failed loads", async () => {
+  for (const [scenario, path, title, retry] of [
+    ["empty", "/messages", "Start a conversation", null],
+    ["sync-error-empty", "/messages", "Messages couldn’t load", "refresh"],
+    ["chat-empty", `/messages/${dm}`, "No messages yet", null],
+    ["chat-error-empty", `/messages/${dm}`, "Messages couldn’t load", "refresh-chat"],
+  ] as const) {
+    const page = await pageFor(scenario, path);
+    try {
+      const state = page.locator(".msg-state").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const illustration = state.locator('img[src*="no-messages.svg"]');
+      await expect(state).toBeVisible();
+      await expect(illustration).toHaveJSProperty("complete", true);
+      assert.ok(await illustration.evaluate((img: HTMLImageElement) => img.naturalWidth > 0));
+      if (retry) {
+        await state.getByRole("button", { name: "Try again" }).click();
+        await expect.poll(() => page.evaluate((name) =>
+          (window as any).messagesFixture.calls.some((call: { name: string }) => call.name === name), retry)).toBe(true);
+      }
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
 test("loading, unknown counts, empty results, sync failure and unknown presence have honest states", async () => {
   for (const scenario of [
     "loading",

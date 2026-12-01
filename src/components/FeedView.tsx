@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { VideoLoader } from '@/components/ui/VideoLoader';
 import { useUser } from '@/contexts/UserContext';
 import EmptyState from '@/components/ui/empty-state';
+import emptyFeedIllustration from '@/assets/empty-states/empty-feed.svg';
 import { getCirclePostPreviews } from '@/lib/circlePostPreview';
 import { CIRCLE_ACCESS_CHANGED_EVENT } from '@/lib/circlePayments';
 import { restoreOwnedCirclePostPayloads } from '@/lib/circleOwnerAccess';
@@ -109,6 +110,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [feedError, setFeedError] = useState(false);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -135,12 +137,16 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
       
       if (pageNum === 0) {
         setPosts(formatted);
+        setFeedError(false);
       } else {
         setPosts(prev => [...prev, ...formatted]);
       }
       setHasMore(formatted.length === PAGE_SIZE);
     } catch (error) {
       console.error('Error fetching posts:', error);
+      if (firstPageRequest !== null && firstPageRequest === latestFirstPageRequestRef.current) {
+        setFeedError(true);
+      }
     } finally {
       if (firstPageRequest === null || firstPageRequest === latestFirstPageRequestRef.current) {
         setLoading(false);
@@ -223,8 +229,17 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
         </>
       ) : (
         <EmptyState
-          title="No Posts Yet"
-          description="Be the first to share something amazing."
+          imageSrc={emptyFeedIllustration}
+          imageAlt=""
+          imageClassName="h-44 w-auto max-w-full object-contain sm:h-52"
+          title={feedError ? 'Your feed couldn’t load' : 'No posts yet'}
+          description={feedError ? 'Check your connection and try loading your feed again.' : 'New posts will appear here. You can share the first one.'}
+          actionLabel={feedError ? 'Try again' : undefined}
+          onAction={() => {
+            setLoading(true);
+            setPage(0);
+            void fetchPosts(0);
+          }}
         />
       )}
     </section>

@@ -69,6 +69,7 @@ export default function ConversationsList({
   if (!visible.length)
     return (
       <MessagingState
+        illustrated={conversations.length === 0}
         title={
           search
             ? "No matching conversations"
