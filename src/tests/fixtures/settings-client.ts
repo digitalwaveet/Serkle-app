@@ -50,6 +50,15 @@ const authCall = async (name: string, value?: any) => {
   fixture.calls.push({ name, value });
   return { error: null };
 };
+const reportRows = [{
+  id: "someone-elses-report",
+  reporter_id: "another-user",
+  content_type: "post",
+  reason: "spam",
+  status: "resolved",
+  created_at: "2026-11-06T10:00:00Z",
+}];
+let failReport = state === "report-submit-error";
 export const supabase = {
   auth: {
     getUser: async () =>
@@ -77,7 +86,41 @@ export const supabase = {
     resend: (value: any) => authCall("resend", value),
     signOut: () => authCall("sign-out"),
   },
-  from: () => ({
+  from: (table: string) => table === "content_reports" ? {
+    upsert: async (value: { id: string; reporter_id: string; content_type: string; reason: string }) => {
+      fixture.calls.push({ name: "file-report", value });
+      if (!reportRows.some((row) => row.id === value.id)) {
+        reportRows.unshift({ ...value, status: "pending", created_at: new Date().toISOString() });
+      }
+      if (failReport) {
+        failReport = false;
+        return { error: new Error("Could not file report") };
+      }
+      return { error: null };
+    },
+    select: () => {
+      let reporterId = "";
+      let start = 0;
+      let end = 20;
+      const request = {
+        eq: (column: string, value: string) => {
+          if (column === "reporter_id") reporterId = value;
+          return request;
+        },
+        order: () => request,
+        range: (from: number, to: number) => {
+          start = from;
+          end = to;
+          return request;
+        },
+        abortSignal: async () => ({
+          data: reportRows.filter((row) => !reporterId || row.reporter_id === reporterId).slice(start, end + 1),
+          error: null,
+        }),
+      };
+      return request;
+    },
+  } : ({
     update: (value: any) => ({
       eq: async () => {
         fixture.calls.push({ name: "legacy-profile-write", value });

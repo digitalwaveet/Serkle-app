@@ -312,18 +312,6 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
     }
   };
 
-  const handleReportPost = async (reason: string, details: string) => {
-    if (!user || !post.user.id) return;
-    await supabase.from('abuse_reports').insert({
-      reporter_user_id: user.id,
-      reported_user_id: post.user.id,
-      report_type: 'post',
-      reason: reason,
-      description: `Reported post ID: ${post.id}. Details: ${details}`,
-    });
-    toast({ title: "Post reported" });
-  };
-
   const handleOpenPost = () => {
     if (post.circleId) navigate(`/circle/${post.circleId}`);
     else navigate(`/post/${post.id}`);
@@ -779,8 +767,7 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
       <ReportDialog 
         isOpen={isReportDialogOpen} 
         onClose={() => setIsReportDialogOpen(false)} 
-        onSubmit={handleReportPost} 
-        itemType="post" 
+        postId={post.id}
       />
     </article>
   );

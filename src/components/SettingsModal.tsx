@@ -16,6 +16,7 @@ import {
   Check,
   Download,
   Eye,
+  Flag,
   HardDrive,
   Info,
   KeyRound,
@@ -51,6 +52,7 @@ import {
   SettingsRow,
   SettingsToggle,
 } from "./settings/SettingsParts";
+import { SettingsReports } from "./settings/SettingsReports";
 import "./settings/settings.css";
 
 interface Props {
@@ -58,7 +60,7 @@ interface Props {
   onClose: () => void;
   returnFocusRef?: RefObject<HTMLElement>;
 }
-type Section = "general" | "privacy" | "notifications" | "account" | "storage";
+type Section = "general" | "privacy" | "notifications" | "account" | "reports" | "storage";
 type PasswordStep =
   "idle" | "sending" | "code-sent" | "verifying" | "new-password" | "saving";
 interface InstallPrompt extends Event {
@@ -89,6 +91,12 @@ const sections = {
     title: "Account & security",
     description: "Your sign-in details, verification and password.",
     Icon: KeyRound,
+  },
+  reports: {
+    label: "Reports",
+    title: "Your reports",
+    description: "See the reports you’ve sent and their review status.",
+    Icon: Flag,
   },
   storage: {
     label: "Storage",
@@ -916,6 +924,7 @@ export default function SettingsModal({
                       </SettingsGroup>
                     </>
                   )}
+                  {section === "reports" && <SettingsReports key={user.id} userId={user.id} />}
                   {section === "storage" && (
                     <SettingsGroup title="Browser storage">
                       <div className="settings-card--padded">

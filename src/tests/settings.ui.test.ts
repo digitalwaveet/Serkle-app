@@ -105,6 +105,7 @@ test("Settings keeps all categories and existing controls in a responsive layout
       "Privacy",
       "Notifications",
       "Account & security",
+      "Reports",
       "Storage",
     ]) {
       await category(page, name);
@@ -135,6 +136,40 @@ test("Settings keeps all categories and existing controls in a responsive layout
     await page.context().close();
   }
 });
+test("post reporting preserves a failed submission and shows successful reports in Settings", async () => {
+  const page = await settingsPage("report-submit-error");
+  try {
+    await category(page, "Reports");
+    await expect(page.getByText("No reports to show yet.")).toBeVisible();
+    await page.getByRole("button", { name: "Close settings" }).click();
+    await page.getByRole("button", { name: "Open post report" }).click();
+    const report = page.getByRole("dialog", { name: "Report post" });
+    await report.getByRole("radio", { name: "Other" }).click();
+    await report.getByLabel("Additional details").fill("Please review the content.");
+    await report.getByRole("button", { name: "Submit report" }).click();
+    await expect(report.getByRole("alert")).toContainText("couldn’t be submitted");
+    await expect(report.getByLabel("Additional details")).toHaveValue("Please review the content.");
+    await report.getByRole("button", { name: "Submit report" }).click();
+    await expect(report).toHaveCount(0);
+    await page.getByRole("button", { name: "Open settings" }).click();
+    await category(page, "Reports");
+    await expect(page.getByText("Post report", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pending review", { exact: true })).toBeVisible();
+    await expect(page.getByText("Resolved", { exact: true })).toHaveCount(0);
+    const submitted = (await calls(page)).filter(({ name }) => name === "file-report");
+    assert.equal(submitted.length, 2);
+    assert.match(submitted[0].value.id, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(submitted[0].value, submitted[1].value);
+    assert.deepEqual(submitted[1].value, {
+      id: submitted[0].value.id,
+      reporter_id: "fixture-user", content_type: "post", content_id: "20000000-0000-4000-8000-000000000001",
+      reason: "other", description: "Please review the content.",
+    });
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("keyboard Escape and nested Back restore focus without changing account data", async () => {
   const page = await settingsPage();
   try {

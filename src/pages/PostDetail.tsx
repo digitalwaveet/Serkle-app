@@ -590,18 +590,6 @@ const PostDetail: React.FC = () => {
     }
   };
 
-  const handleReportPost = async (reason: string, details: string) => {
-    if (!user || !postId) return;
-    await supabase.from('abuse_reports').insert({
-      reporter_user_id: user.id,
-      reported_user_id: post.user_id,
-      report_type: 'post',
-      reason: reason,
-      description: `Reported post ID: ${postId}. Details: ${details}`,
-    });
-    toast.success('Post reported');
-  };
-
   const handleLikePost = async (reactionType: string = 'like') => {
     if (!user || likeInFlightRef.current) return;
     likeInFlightRef.current = true;
@@ -1366,12 +1354,13 @@ const PostDetail: React.FC = () => {
         authorName={post?.name}
         onShareConfirmed={handleShareConfirmed}
       />
-      <ReportDialog
-        isOpen={isReportDialogOpen}
-        onClose={() => setIsReportDialogOpen(false)}
-        onSubmit={handleReportPost}
-        itemType="post"
-      />
+      {postId && (
+        <ReportDialog
+          isOpen={isReportDialogOpen}
+          onClose={() => setIsReportDialogOpen(false)}
+          postId={postId}
+        />
+      )}
       {post?.circle_id && circleInfo?.subscription_enabled && (
         <SubscribeCircleModal
           isOpen={subscribeModalOpen}

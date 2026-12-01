@@ -18,6 +18,8 @@ export async function startSettingsServer() {
         "react",
         "react-dom/client",
         "react-router-dom",
+        "@tanstack/react-query",
+        "sonner",
         "@radix-ui/react-dialog",
         "@radix-ui/react-alert-dialog",
         "@radix-ui/react-radio-group",

@@ -16,7 +16,7 @@ import type { Tables } from '@/integrations/supabase/types';
 const PAGE_SIZE = 25;
 const statusOptions = [['pending', 'Pending'], ['reviewed', 'In review'], ['resolved', 'Resolved'], ['dismissed', 'Dismissed'], ['all', 'All reports']];
 const typeOptions = [['all', 'All content'], ['post', 'Posts'], ['video', 'Videos'], ['comment', 'Comments'], ['user', 'Users']];
-const reasonOptions = ['spam', 'hate speech', 'nudity', 'harassment', 'violence', 'other'];
+const reasonOptions = ['spam', 'hate speech', 'inappropriate content', 'nudity', 'harassment', 'violence', 'other'];
 type Report = Pick<Tables<'content_reports'>, 'id' | 'content_id' | 'content_type' | 'reason' | 'description' | 'status' | 'created_at' | 'reviewed_at' | 'resolution_notes' | 'reporter_id'>;
 
 export default function AdminReports() {
