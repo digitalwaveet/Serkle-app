@@ -2,117 +2,124 @@ import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import './SerkleKOpening.css';
 
 interface AppLoaderProps {
   fadeOut?: boolean;
   onAnimationExitPoint?: () => void;
 }
 
-// 2.1s of logo motion/hold, followed by the existing 300ms crossfade.
-const FULL_MOTION_EXIT_POINT_MS = 2100;
-const REDUCED_MOTION_EXIT_POINT_MS = 180;
-const OPENING_ASSETS = [
-  '/opening/opening_background_1080x1920.png',
-  '/opening/serkle_mark_full.png',
-];
+const ASSETS = '/opening/';
+const MOTION_MS = 1220;
+const EXIT_POINT_MS = 1550;
 
-const decodeOpeningAsset = async (src: string) => {
+async function decodeImage(file: string) {
   const image = new Image();
-  image.src = src;
+  image.src = ASSETS + file;
   await image.decode();
-};
+}
 
-export const AppLoader = ({
-  fadeOut = false,
-  onAnimationExitPoint,
-}: AppLoaderProps) => {
-  const reducedMotion = useReducedMotion();
-  const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(
-      () => onAnimationExitPoint?.(),
-      reducedMotion ? REDUCED_MOTION_EXIT_POINT_MS : FULL_MOTION_EXIT_POINT_MS,
-    );
-
-    return () => window.clearTimeout(timer);
-  }, [onAnimationExitPoint, reducedMotion, playing]);
+export const AppLoader = ({ fadeOut = false, onAnimationExitPoint }: AppLoaderProps) => {
+  const reduced = useReducedMotion();
+  const [prepared, setPrepared] = useState(false);
+  const [motionUrl, setMotionUrl] = useState('');
+  const [finished, setFinished] = useState(false);
+  const [animationStartedAt, setAnimationStartedAt] = useState<number | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    let firstFrame = 0;
-    let secondFrame = 0;
-    let assetTimeout = 0;
+    let active = true;
+    let url = '';
+    let frame = 0;
+    let timeout = 0;
+    let nativeTimeout = 0;
+    const controller = new AbortController();
 
-    // Decode once before any logo movement; a missing asset must not trap startup.
-    void Promise.race([
-      Promise.allSettled(OPENING_ASSETS.map(decodeOpeningAsset)),
-      new Promise<void>((resolve) => {
-        assetTimeout = window.setTimeout(resolve, 1200);
-      }),
-    ]).then(() => {
-      window.clearTimeout(assetTimeout);
-      if (cancelled) return;
-      firstFrame = window.requestAnimationFrame(() => {
-        secondFrame = window.requestAnimationFrame(() => {
-          if (cancelled) return;
-          setPlaying(true);
-          // The custom background has painted before the native cover is released.
+    // A fresh image URL starts the one-shot animation on this mount.
+    const motion = async () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const response = await fetch(ASSETS + 'serkle-k-opening.webp', { signal: controller.signal });
+      if (!response.ok) throw new Error('Opening artwork unavailable');
+      const blob = await response.blob();
+      if (active && !controller.signal.aborted) url = URL.createObjectURL(blob);
+    };
+
+    const deadline = new Promise<void>((resolve) => {
+      timeout = window.setTimeout(() => { controller.abort(); resolve(); }, 1200);
+    });
+    const artwork = Promise.allSettled([
+      motion(), decodeImage('serkle-k-start.png'), decodeImage('serkle-gradient-wordmark.png'),
+    ]);
+
+    void Promise.race([artwork, deadline]).then(() => {
+      window.clearTimeout(timeout);
+      if (!active) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(async () => {
+          if (!active) return;
           if (Capacitor.isNativePlatform()) {
-            void SplashScreen.hide({ fadeOutDuration: 120 }).catch((error) => {
-              console.warn('Unable to release native splash screen:', error);
-            });
+            await Promise.race([
+              SplashScreen.hide({ fadeOutDuration: 0 }).catch((error) => {
+                console.warn('Unable to release native splash screen:', error);
+              }),
+              new Promise<void>((resolve) => {
+                nativeTimeout = window.setTimeout(resolve, 250);
+              }),
+            ]);
+            window.clearTimeout(nativeTimeout);
           }
+          if (!active) return;
+          setMotionUrl(url);
+          setPrepared(true);
         });
       });
     });
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(assetTimeout);
-      window.cancelAnimationFrame(firstFrame);
-      window.cancelAnimationFrame(secondFrame);
+      active = false;
+      controller.abort();
+      clearTimeout(timeout);
+      clearTimeout(nativeTimeout);
+      cancelAnimationFrame(frame);
+      if (url) URL.revokeObjectURL(url);
     };
   }, []);
 
+  useEffect(() => {
+    if (!prepared) return;
+    const staticOpening = reduced || !motionUrl;
+    if (staticOpening) setFinished(true);
+    if (!staticOpening && animationStartedAt === null && !finished) return;
+    const elapsed = animationStartedAt === null ? 0 : performance.now() - animationStartedAt;
+    const hold = staticOpening || finished ? undefined : window.setTimeout(() => setFinished(true), Math.max(0, MOTION_MS - elapsed));
+    const exit = window.setTimeout(() => onAnimationExitPoint?.(), staticOpening || animationStartedAt === null ? 180 : Math.max(0, EXIT_POINT_MS - elapsed));
+    return () => { clearTimeout(hold); clearTimeout(exit); };
+  }, [prepared, reduced, motionUrl, finished, animationStartedAt, onAnimationExitPoint]);
+
+  useEffect(() => {
+    if (!prepared || !motionUrl || animationStartedAt !== null || finished) return;
+    const deadline = window.setTimeout(() => setFinished(true), 1200);
+    return () => clearTimeout(deadline);
+  }, [prepared, motionUrl, animationStartedAt, finished]);
+
+  const showWord = reduced || finished || (prepared && !motionUrl);
   return (
-    <div
-      className={`serkle-opening${playing ? ' is-playing' : ''}${fadeOut ? ' is-exiting' : ''}${
-        reducedMotion ? ' is-reduced-motion' : ''
-      }`}
-      aria-label="Serkle is opening"
-      role="status"
-    >
-      <div className="serkle-opening__background" aria-hidden="true" />
-
-      <div className="serkle-opening__mark" aria-hidden="true">
-        <img
-          className="serkle-opening__layer serkle-opening__full"
-          src="/opening/serkle_mark_full.png"
-          alt=""
-        />
-        <div className="serkle-opening__split">
-          <img
-            className="serkle-opening__layer serkle-opening__left"
-            src="/opening/serkle_mark_full.png"
-            alt=""
-          />
-          <img
-            className="serkle-opening__layer serkle-opening__right"
-            src="/opening/serkle_mark_full.png"
-            alt=""
-          />
-        </div>
-        <span className="serkle-opening__shimmer"><span /></span>
+    <div className={`serkle-opening serkle-k-opening${fadeOut ? ' is-exiting' : ''}${reduced ? ' is-reduced-motion' : ''}`}
+      role="status" aria-label="Serkle is opening">
+      <div className="serkle-k-stage" aria-hidden="true">
+        {showWord ? (
+          <img className="serkle-k-word" src={ASSETS + 'serkle-gradient-wordmark.png'} alt="" />
+        ) : (
+          <img className="serkle-k-frame" src={prepared ? motionUrl : ASSETS + 'serkle-k-start.png'} alt=""
+            onLoad={() => {
+              if (prepared && motionUrl) setAnimationStartedAt((started) => started ?? performance.now());
+            }}
+            onError={() => setFinished(true)} />
+        )}
       </div>
-
-      <div className="serkle-opening__loading" aria-hidden="true">
+      {prepared && (animationStartedAt !== null || showWord) && <div className="serkle-opening__loading serkle-k-wait" aria-hidden="true">
         <span>Loading</span>
-        <div className="serkle-opening__loading-track">
-          <span className="serkle-opening__loading-glide" />
-        </div>
-      </div>
+        <div className="serkle-opening__loading-track"><span className="serkle-opening__loading-glide" /></div>
+      </div>}
     </div>
   );
 };

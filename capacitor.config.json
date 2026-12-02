@@ -2,6 +2,7 @@
   "appId": "com.serkle.app",
   "appName": "Serkle",
   "webDir": "dist",
+  "backgroundColor": "#FFFFFF",
   "server": {
     "cleartext": false
   },
@@ -9,8 +10,9 @@
     "SplashScreen": {
       "launchShowDuration": 3000,
       "launchAutoHide": false,
-      "backgroundColor": "#fffdf9ff",
-      "androidSplashResourceName": "splash",
+      "launchFadeOutDuration": 0,
+      "backgroundColor": "#FFFFFFFF",
+      "androidSplashResourceName": "serkle_launch_white",
       "androidScaleType": "CENTER_CROP",
       "showSpinner": false,
       "androidSpinnerStyle": "large",
@@ -18,14 +20,13 @@
       "spinnerColor": "#999999",
       "splashFullScreen": true,
       "splashImmersive": true,
-      "layoutName": "launch_screen",
-      "useDialog": true
+      "useDialog": false
     },
     "SafeArea": {
       "enabled": true,
       "customColorsForSystemBars": true,
-      "statusBarBackgroundColor": "#fffdf9",
-      "navigationBarBackgroundColor": "#fffdf9"
+      "statusBarBackgroundColor": "#FFFFFF",
+      "navigationBarBackgroundColor": "#FFFFFF"
     }
   }
 }

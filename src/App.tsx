@@ -269,6 +269,11 @@ const AppGate = () => {
   const [startupFallbackReached, setStartupFallbackReached] = useState(false);
   const [fadeOut, setFadeOut] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  useEffect(() => {
+    if (showSplash) return;
+    document.documentElement.classList.remove('serkle-launching');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#713A20');
+  }, [showSplash]);
   const readyForReveal = appReady && !userLoading && firstPageReady;
   const handleAnimationExitPoint = useCallback(
     () => setAnimationReachedExitPoint(true),

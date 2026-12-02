@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => ({
       // plugin generates and links the equivalent /manifest.webmanifest.
       manifest: JSON.parse(readFileSync(path.resolve(__dirname, 'public/manifest.json'), 'utf8')),
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}', 'opening/serkle-k-opening.webp'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
       },
       devOptions: {
