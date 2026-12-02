@@ -14,7 +14,7 @@
   overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #fff;
+  background: #fff var(--serkle-opening-backdrop, none) center / var(--serkle-opening-backdrop-size, cover) no-repeat;
   opacity: 1;
   transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }

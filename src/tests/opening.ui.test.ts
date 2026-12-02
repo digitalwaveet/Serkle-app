@@ -64,7 +64,7 @@ async function expectApp(page: Page) {
   await expect(page.locator('.serkle-app-layer')).toHaveClass(/is-visible/);
 }
 
-test('fast cold launch is white before React paints and crossfades once after the wordmark hold', async () => {
+test('fast cold launch shows the snow pattern before React paints and crossfades once after the wordmark hold', async () => {
   const context = await launch({ colorScheme: 'dark' });
   try {
     await context.addInitScript(() => localStorage.setItem('theme', 'dark'));
@@ -77,13 +77,15 @@ test('fast cold launch is white before React paints and crossfades once after th
     await page.route(`${origin}${entry}`, async (route) => { await gate; await route.continue(); });
     await start(page);
     try {
-      await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(page.locator('html')).toHaveCSS('background-image', /serkle-snow-pattern\.png/);
       await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#FFFFFF');
     } finally {
       unblock();
     }
     const splash = page.locator(opening);
     await expect(splash).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(splash).toHaveCSS('background-image', /serkle-snow-pattern\.png/);
     const stage = await splash.locator('.serkle-k-stage').boundingBox();
     await expectApp(page);
     const times = await page.evaluate(() => (window as Window & { openingTimes: {
@@ -184,6 +186,7 @@ test('an installed service worker supplies the full opening on an offline cold l
     await online.goto(`${origin}/login`);
     await online.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => online.evaluate(async () => Boolean(await caches.match('/opening/serkle-k-opening.webp', { ignoreSearch: true })))).toBe(true);
+    await expect.poll(() => online.evaluate(async () => Boolean(await caches.match('/opening/serkle-snow-pattern.png', { ignoreSearch: true })))).toBe(true);
     await online.close();
     await context.setOffline(true);
     const offline = await context.newPage();

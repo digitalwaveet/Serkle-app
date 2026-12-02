@@ -32,11 +32,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="/opening/serkle-snow-pattern.png" as="image">
   <link rel="preload" href="/opening/serkle-k-start.png" as="image" media="(prefers-reduced-motion: no-preference)">
   <link rel="preload" href="/opening/serkle-gradient-wordmark.png" as="image">
   <style>
     html, body, #root { min-height: 100%; }
-    html.serkle-launching, .serkle-launching body, .serkle-launching #root { background: #FFFFFF; }
+    html {
+      --serkle-opening-backdrop: url('/opening/serkle-snow-pattern.png');
+      --serkle-opening-backdrop-size: cover;
+    }
+    @media (min-aspect-ratio: 1/1) {
+      html { --serkle-opening-backdrop-size: auto 100%; }
+    }
+    html.serkle-launching {
+      background: #FFFFFF var(--serkle-opening-backdrop) center / var(--serkle-opening-backdrop-size) no-repeat;
+    }
+    .serkle-launching body, .serkle-launching #root { background: transparent; }
     body { margin: 0; }
   </style>
 

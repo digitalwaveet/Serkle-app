@@ -48,6 +48,7 @@ export const AppLoader = ({ fadeOut = false, onAnimationExitPoint }: AppLoaderPr
     });
     const artwork = Promise.allSettled([
       motion(), decodeImage('serkle-k-start.png'), decodeImage('serkle-gradient-wordmark.png'),
+      decodeImage('serkle-snow-pattern.png'),
     ]);
 
     void Promise.race([artwork, deadline]).then(() => {
