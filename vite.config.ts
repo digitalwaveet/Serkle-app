@@ -19,7 +19,12 @@ function publicSupabaseConfig(mode: string) {
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
-  define: publicSupabaseConfig(mode),
+  define: {
+    ...publicSupabaseConfig(mode),
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(
+      JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')).version,
+    ),
+  },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@jsquash/webp'] },
   server: {

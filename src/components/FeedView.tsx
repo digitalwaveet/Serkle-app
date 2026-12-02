@@ -11,6 +11,7 @@ import emptyFeedIllustration from '@/assets/empty-states/empty-feed.svg';
 import { getCirclePostPreviews } from '@/lib/circlePostPreview';
 import { CIRCLE_ACCESS_CHANGED_EVENT } from '@/lib/circlePayments';
 import { restoreOwnedCirclePostPayloads } from '@/lib/circleOwnerAccess';
+import { readFeedSnapshot, writeFeedSnapshot } from '@/utils/feedCache';
 
 const PostSkeleton = () => (<div className="min-h-64 flex items-center justify-center"><SerkleLoader label="Loading posts" showText /></div>);
 
@@ -105,14 +106,19 @@ interface FeedViewProps {
   onRefresh?: () => void;
 }
 
-export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
+export const FeedView: React.FC<FeedViewProps> = () => {
   const { user, isLoading: authLoading } = useUser();
+  if (authLoading) return <PostSkeleton />;
+  return <AccountFeed key={user?.id ?? 'anonymous'} viewerId={user?.id} />;
+};
+
+function AccountFeed({ viewerId }: { viewerId?: string }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [posts, setPosts] = useState<Post[]>([]);
   const [feedError, setFeedError] = useState(false);
   const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const latestFirstPageRequestRef = useRef(0);
@@ -128,7 +134,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
       if (error) throw error;
       
       const rowsWithOwnerAccess = await restoreOwnedCirclePostPayloads(data || []);
-      const rowsWithPreviews = await addCirclePreviews(rowsWithOwnerAccess, user?.id);
+      const rowsWithPreviews = await addCirclePreviews(rowsWithOwnerAccess, viewerId);
       const signedData = await signProtectedMedia(rowsWithPreviews);
       const formatted = signedData.map((item: any) => formatPost(item));
 
@@ -138,6 +144,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
       if (pageNum === 0) {
         setPosts(formatted);
         setFeedError(false);
+        void writeFeedSnapshot(formatted, viewerId);
       } else {
         setPosts(prev => [...prev, ...formatted]);
       }
@@ -153,17 +160,32 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
         setLoadingMore(false);
       }
     }
-  }, [user?.id]);
+  }, [viewerId]);
 
   // Wait for auth to settle before the first fetch so we keep showing skeletons
   // (rather than an empty state) during initial load, and refetch once the user
   // becomes available on a fresh sign-in.
   useEffect(() => {
-    if (authLoading) return;
-    setLoading(true);
-    setPage(0);
-    fetchPosts(0);
-  }, [authLoading, user?.id, fetchPosts]);
+    let cancelled = false;
+
+    void (async () => {
+      const cachedPosts = await readFeedSnapshot(viewerId);
+      if (cancelled) return;
+
+      if (cachedPosts.length) {
+        setPosts(cachedPosts);
+        setLoading(false);
+      }
+
+      // Stale-while-revalidate: cached posts paint first, then the server's
+      // current first page replaces them (including any newly published posts).
+      await fetchPosts(0);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerId, fetchPosts]);
 
   useEffect(() => {
     const refreshUnlockedMedia = () => {
@@ -206,7 +228,7 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
     <section aria-labelledby="feed-heading" className="px-0 pt-2 pb-24">
       <h2 id="feed-heading" className="sr-only">Feed</h2>
 
-      {loading || authLoading ? (
+      {loading ? (
         <>
           <PostSkeleton />
         </>
@@ -244,4 +266,4 @@ export const FeedView: React.FC<FeedViewProps> = ({ onRefresh }) => {
       )}
     </section>
   );
-};
+}

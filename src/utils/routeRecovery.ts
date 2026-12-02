@@ -52,8 +52,9 @@ export function reloadAppPage(path = window.location.href) {
 
 export function clearRouteRecoveryMarker() {
   const url = new URL(window.location.href);
-  if (url.searchParams.has(refreshParam)) {
+  if (url.searchParams.has(refreshParam) || url.searchParams.has('__serkle_release')) {
     url.searchParams.delete(refreshParam);
+    url.searchParams.delete('__serkle_release');
     window.history.replaceState(window.history.state, '', url);
   }
 }

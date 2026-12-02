@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { requestPasswordRecovery, updateRecoveredPassword, verifyAuthOtp } from "@/lib/authFlow";
 import { clearIDBCache } from "@/utils/queryPersister";
+import { clearAllFeedStorage } from "@/utils/feedCache";
 import {
   SettingsGroup,
   SettingsRow,
@@ -315,6 +316,7 @@ export default function SettingsModal({
     setNotice(null);
     try {
       await clearIDBCache(true);
+      await clearAllFeedStorage();
       if ("caches" in window) {
         const names = await caches.keys();
         await Promise.all(names.map((name) => caches.delete(name)));

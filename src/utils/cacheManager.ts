@@ -1,18 +1,7 @@
 // Cache management utilities for force refresh and cache busting
 
 const APP_VERSION_KEY = 'app_version';
-const APP_VERSION_INIT_KEY = 'app_version_init_time';
-
-// Use a stable version: set once per session, not on every module reload
-const getStableVersion = (): string => {
-  let v = sessionStorage.getItem(APP_VERSION_INIT_KEY);
-  if (!v) {
-    v = Date.now().toString();
-    sessionStorage.setItem(APP_VERSION_INIT_KEY, v);
-  }
-  return v;
-};
-const CURRENT_VERSION = getStableVersion();
+const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || 'dev';
 
 // Track if a file picker/camera flow is active to prevent reloads during/after media selection
 let filePickerActive = false;
@@ -59,6 +48,8 @@ export const cacheManager = {
       // Clear IndexedDB React Query cache
       const { clearIDBCache } = await import('@/utils/queryPersister');
       await clearIDBCache();
+      const { clearAllFeedStorage } = await import('@/utils/feedCache');
+      await clearAllFeedStorage();
 
       // Clear all caches
       if ('caches' in window) {

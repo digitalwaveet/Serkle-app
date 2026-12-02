@@ -3,13 +3,21 @@
 import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { NetworkOnly } from 'workbox-strategies';
+import { createPartialResponse } from 'workbox-range-requests';
 import { saveShareDraft } from './lib/shareDraft';
+import { FEED_MEDIA_CACHE } from './lib/feedCacheConfig';
 
 declare let self: ServiceWorkerGlobalScope;
 
+const release = import.meta.env.VITE_APP_VERSION;
+
 // Register navigations before the precache route, which also matches "/" and
 // "/index.html". The offline fallback stays paired with this worker's assets.
-if (import.meta.env.PROD) registerRoute(new NavigationRoute(async ({ request }) => {
+if (import.meta.env.PROD) registerRoute(new NavigationRoute(async ({ request, url }) => {
+  if (url.searchParams.get('__serkle_release') === release) {
+    const releaseShell = await matchPrecache('/index.html');
+    if (releaseShell) return releaseShell;
+  }
   try {
     return await fetch(request, { cache: 'no-cache' });
   } catch (error) {
@@ -27,44 +35,18 @@ if (import.meta.env.PROD) registerRoute(new NavigationRoute(async ({ request }) 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-const rescueClientIds = new Set<string>();
+const previousClientIds = new Set<string>();
 
-function isClientHealthy(client: WindowClient): Promise<boolean> {
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    const timer = setTimeout(() => resolve(false), 600);
-    channel.port1.onmessage = (event) => {
-      clearTimeout(timer);
-      resolve(Boolean(event.data?.healthy));
-    };
-    try {
-      client.postMessage({ type: 'SERKLE_CLIENT_STATUS' }, [channel.port2]);
-    } catch {
-      clearTimeout(timer);
-      resolve(false);
-    }
-  });
-}
-
-// Installation alone must not replace a healthy running version with unsaved
-// work, but if an open tab is stuck on an older or crashed bundle, promote
-// immediately so it can recover without manual DevTools intervention.
+// A production release takes control as soon as its precache finishes.
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const clients = await self.clients.matchAll({ type: 'window' });
-    if (clients.length === 0) return;
-    const statuses = await Promise.all(
-      clients.map(async (client) => ({
-        id: client.id,
-        healthy: await isClientHealthy(client),
-      })),
-    );
-    for (const status of statuses) {
-      if (!status.healthy) rescueClientIds.add(status.id);
+    if (self.registration.active) {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clients) {
+        if (client.url.startsWith(self.registration.scope)) previousClientIds.add(client.id);
+      }
     }
-    if (rescueClientIds.size > 0) {
-      await self.skipWaiting();
-    }
+    await self.skipWaiting();
   })());
 });
 
@@ -75,15 +57,15 @@ self.addEventListener('message', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     await self.clients.claim();
-    if (rescueClientIds.size > 0) {
-      const clients = await self.clients.matchAll({ type: 'window' });
-      await Promise.all(
-        clients
-          .filter((client) => rescueClientIds.has(client.id) && 'navigate' in client)
-          .map((client) => client.navigate(client.url).catch(() => {})),
-      );
-      rescueClientIds.clear();
+    const clients = await self.clients.matchAll({ type: 'window' });
+    for (const client of clients) {
+      if (!previousClientIds.has(client.id)) continue;
+      const url = new URL(client.url);
+      url.searchParams.set('__serkle_release', release);
+      // Navigation can require this worker, so let activation finish first.
+      void client.navigate(url.href).catch(() => {});
     }
+    previousClientIds.clear();
   })());
 });
 
@@ -100,7 +82,27 @@ registerRoute(
   'POST'
 );
 
-// Bypass SW for Supabase Storage (Fix for Video Range Requests / ERR_CACHE_OPERATION_NOT_SUPPORTED)
+// Feed media explicitly prefetched by the app is served from device storage.
+// On a miss we deliberately fetch without caching here: only public, bounded
+// feed media selected by feedCache.ts may be retained on the device.
+registerRoute(
+  ({ request, url }) =>
+    request.method === 'GET' &&
+    /\/storage\/v1\/object\/(public|sign|authenticated)\//.test(url.pathname) &&
+    ['image', 'video', 'audio'].includes(request.destination),
+  async ({ request }) => {
+    const cache = await caches.open(FEED_MEDIA_CACHE);
+    const cached = await cache.match(request.url);
+    if (!cached) return fetch(request);
+
+    // Android's video element normally requests byte ranges. Slice the full
+    // cached response so playback works without ERR_CACHE_OPERATION_NOT_SUPPORTED.
+    if (request.headers.has('range')) return createPartialResponse(request, cached);
+    return cached;
+  }
+);
+
+// Other Supabase Storage traffic bypasses the SW.
 registerRoute(
   ({ url }) => /\/storage\/v1\/object\/(public|sign|authenticated)\//.test(url.pathname),
   new NetworkOnly()
