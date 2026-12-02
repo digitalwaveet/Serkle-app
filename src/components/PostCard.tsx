@@ -416,7 +416,7 @@ const PostCard: React.FC<PostCardProps> = ({ post }) => {
             </h3>
             {isCirclePost ? (
               <span role="img" aria-label="Circle post" title="Circle post" className="inline-flex shrink-0 text-primary">
-                <CirclesIcon fillMode="current" className="size-6" aria-hidden="true" />
+                <CirclesIcon fillMode="current" className="size-4" aria-hidden="true" />
               </span>
             ) : post.user.verified && (
               <TooltipProvider>
