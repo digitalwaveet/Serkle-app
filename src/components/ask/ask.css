@@ -398,13 +398,17 @@
 .ask-question-title {
   display: block;
   width: 100%;
-  text-align: left;
   margin: 14px 0 16px;
   padding: 0;
-  font-size: 18px;
-  line-height: 1.5;
-  font-weight: 550;
-  letter-spacing: -0.025em;
+}
+.ask-post-text {
+  font-size: 1rem;
+  line-height: 1.6;
+  font-weight: 400;
+  text-align: justify;
+  text-align-last: start;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   color: hsl(var(--foreground));
 }
 .ask-question-title:hover {
@@ -826,11 +830,6 @@
   max-width: 720px;
   padding: 24px 20px 120px;
 }
-.ask-detail h1 {
-  font-size: 26px;
-  line-height: 1.5;
-  letter-spacing: -0.035em;
-}
 .ask-detail > div > div:first-child {
   padding: 22px;
   background: hsl(var(--card));
@@ -968,9 +967,6 @@
   .ask-question-card {
     padding: 18px;
   }
-  .ask-question-title {
-    font-size: 17px;
-  }
   .ask-profile-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -988,9 +984,6 @@
     ) {
     margin-left: 20px;
     margin-right: 20px;
-  }
-  .ask-detail h1 {
-    font-size: 23px;
   }
   .ask-detail > div[class*="max-w-4xl"] {
     padding: 20px 14px 120px;

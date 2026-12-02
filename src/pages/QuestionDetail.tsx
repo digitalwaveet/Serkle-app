@@ -868,7 +868,7 @@ export default function QuestionDetail() {
               </div>
             </div>
           ) : (
-            <h1 className="text-xl font-semibold text-foreground leading-relaxed">
+            <h1 className="ask-post-text">
               {question.question}
             </h1>
           )}
@@ -1042,7 +1042,7 @@ export default function QuestionDetail() {
                       </div>
                     </div>
 
-                    <p className="text-sm font-medium text-foreground leading-relaxed">
+                    <p className="ask-post-text">
                       {question.question}
                     </p>
                   </div>

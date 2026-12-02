@@ -83,6 +83,11 @@ test("feed matches the concept, preserves real counts and keeps global navbar si
     ).toBeVisible();
     await expect(page.locator(".ask-question-card")).toHaveCount(4);
     const first = page.getByTestId("ask-question-q1");
+    const post = first.locator(".ask-question-title");
+    await expect(post).toHaveCSS("font-weight", "400");
+    await expect(post).toHaveCSS("font-size", "16px");
+    await expect(post).toHaveCSS("text-align", "justify");
+    await expect(post).toHaveCSS("text-align-last", "start");
     await expect(first).toContainText("2 answers");
     await expect(first).toContainText("1 expert reply");
     await expect(first).toContainText("2 story updates");
@@ -488,6 +493,10 @@ test("featured answers navigate to question IDs and expert messaging keeps its e
 test("question detail puts real community replies before AI and preserves bookmarks across navigation", async () => {
   const page = await askPage("", "/ask/question/q1");
   try {
+    const post = page.getByRole("heading", { level: 1 });
+    await expect(post).toHaveCSS("font-weight", "400");
+    await expect(post).toHaveCSS("font-size", "16px");
+    await expect(post).toHaveCSS("text-align", "justify");
     await expect(page.locator(".ask-detail-answer")).toHaveCount(2);
     assert.equal(
       await page

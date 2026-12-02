@@ -123,7 +123,7 @@ export function QuestionCard({
           )}
         </div>
         <h2>
-          <button className="ask-question-title" onClick={open}>
+          <button className="ask-question-title ask-post-text" onClick={open}>
             {question.question}
           </button>
         </h2>
