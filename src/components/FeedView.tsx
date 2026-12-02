@@ -11,7 +11,7 @@ import emptyFeedIllustration from '@/assets/empty-states/empty-feed.svg';
 import { getCirclePostPreviews } from '@/lib/circlePostPreview';
 import { CIRCLE_ACCESS_CHANGED_EVENT } from '@/lib/circlePayments';
 import { restoreOwnedCirclePostPayloads } from '@/lib/circleOwnerAccess';
-import { readFeedSnapshot, writeFeedSnapshot } from '@/utils/feedCache';
+import { readFeedSnapshot, restoreFeedImages, writeFeedSnapshot } from '@/utils/feedCache';
 
 const PostSkeleton = () => (<div className="min-h-64 flex items-center justify-center"><SerkleLoader label="Loading posts" showText /></div>);
 
@@ -167,13 +167,20 @@ function AccountFeed({ viewerId }: { viewerId?: string }) {
   // becomes available on a fresh sign-in.
   useEffect(() => {
     let cancelled = false;
+    let releaseImages: (() => void) | undefined;
 
     void (async () => {
-      const cachedPosts = await readFeedSnapshot(viewerId);
+      const snapshot = await readFeedSnapshot(viewerId);
       if (cancelled) return;
+      const cached = await restoreFeedImages(snapshot);
+      if (cancelled) {
+        cached.release();
+        return;
+      }
+      releaseImages = cached.release;
 
-      if (cachedPosts.length) {
-        setPosts(cachedPosts);
+      if (cached.posts.length) {
+        setPosts(cached.posts);
         setLoading(false);
       }
 
@@ -184,6 +191,7 @@ function AccountFeed({ viewerId }: { viewerId?: string }) {
 
     return () => {
       cancelled = true;
+      releaseImages?.();
     };
   }, [viewerId, fetchPosts]);
 

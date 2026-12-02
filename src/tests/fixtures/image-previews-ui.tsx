@@ -6,6 +6,7 @@ import { OriginalImageDownload } from '@/components/ui/OriginalImageDownload';
 import MediaGroupMosaic from '@/components/messages/MediaGroupMosaic';
 import { uploadImageWithPreviews } from '@/lib/imageStorage';
 import { encodeImagePreviews } from '@/lib/imagePreviewCodec';
+import { readFeedSnapshot, restoreFeedImages, writeFeedSnapshot } from '@/utils/feedCache';
 import '@/components/messages/messages.css';
 import '@/index.css';
 
@@ -20,7 +21,18 @@ function App() {
     try { setSrc(await uploadImageWithPreviews('post-media', owner, file, operation)); setStatus('Uploaded'); }
     catch { setStatus('Upload failed'); }
   };
-  (window as any).imageFixture = { upload, setSrc, setSize, queryClient, encode: encodeImagePreviews };
+  (window as any).imageFixture = {
+    upload, setSrc, setSize, queryClient, encode: encodeImagePreviews,
+    saveFeed: (url: string) => writeFeedSnapshot([{
+      id: 'offline-photo', user: { name: 'Owner', initials: 'O', avatarColor: '' },
+      time: new Date().toISOString(), content: 'Photo post', post_type: 'photo', visibility: 'public',
+      stats: { likes: 0, comments: 0, shares: 0 }, media: { kind: 'image', url },
+    }], owner),
+    restoreFeed: async () => {
+      const cached = await restoreFeedImages(await readFeedSnapshot(owner));
+      setSrc(cached.posts[0]?.media?.url ?? '');
+    },
+  };
   return <main className="msg-ui p-4 max-w-xl mx-auto">
     <label>Choose image<input aria-label="Choose image" type="file" onChange={e => { if (e.target.files?.[0]) void upload(e.target.files[0]); }} /></label>
     <p role="status">{status}</p>

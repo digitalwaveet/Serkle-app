@@ -104,6 +104,29 @@ test('real browser upload preserves the original and generates three decodable W
   assert.ok(reads.every(path => path.includes('.__serkle_preview_')), 'viewing must never fetch originals');
   await page.close();
 });
+test('the feed restores and decodes the saved photo with the browser offline', async () => {
+  const page = await pageFor();
+  try {
+    await page.evaluate(src => (window as any).imageFixture.saveFeed(src), reference);
+    await expect.poll(() => page.evaluate(async path => {
+      const cache = await caches.open('serkle-feed-media-v1');
+      const key = (await cache.keys()).find(request =>
+        new URL(request.url).searchParams.get('image') === `post-media:${path}`);
+      const saved = key && await cache.match(key);
+      return saved?.headers.get('content-type');
+    }, asset.original_path)).toBe('image/webp');
+
+    const networkReads = reads.length;
+    await page.context().setOffline(true);
+    await page.evaluate(() => (window as any).imageFixture.restoreFeed());
+    const photo = page.getByAltText('Uploaded photograph');
+    await expect(photo).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(asset.variants.display!.width);
+    assert.equal(reads.length, networkReads);
+  } finally {
+    await page.close();
+  }
+});
 test('skeleton remains until the browser finishes the delayed image response', async () => {
   readDelay = 1500;
   const page = await pageFor();

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useUser } from '@/contexts/UserContext';
 import { imageObject, type ImageSize } from '@/lib/imageAsset';
-import { IMAGE_URL_TTL, imageStorageOrigin, loadImageAsset, requestImageRecovery, signImageObject } from '@/lib/imageStorage';
+import { IMAGE_URL_TTL, imageStorageOrigin, requestImageRecovery, resolveStoredImagePreview } from '@/lib/imageStorage';
 
 /** URL state is account scoped, renewed, and excluded from persisted queries. */
 export function useImagePreview(reference: string, size: ImageSize = 'display', enabled = true) {
@@ -13,18 +13,13 @@ export function useImagePreview(reference: string, size: ImageSize = 'display', 
   const query = useQuery({
     queryKey: ['image-preview', user?.id, key, size],
     enabled: enabled && !!reference && !invalid && (!!user?.id || !object),
+    networkMode: object ? 'online' : 'always',
     staleTime: 60000, gcTime: 0, retry: 1,
     refetchInterval: q => q.state.data?.pending ? 3000 : q.state.data?.failed ? 15000 : (IMAGE_URL_TTL - 60) * 1000,
     refetchOnWindowFocus: 'always',
     queryFn: async () => {
       if (!object) return { url: reference, asset: null, pending: false, failed: false, expiresAt: Infinity };
-      const asset = await loadImageAsset(reference);
-      if (asset && asset.status !== 'ready') return { url: '', asset, pending: asset.status !== 'failed', failed: asset.status === 'failed', expiresAt: 0 };
-      const path = asset ? asset.variants[size]?.path : object.path;
-      // A registered asset never falls back to fetching its original implicitly.
-      if (!path) throw new Error('Image preview unavailable');
-      const url = await signImageObject(object.bucket, path);
-      return { url, asset, pending: false, failed: false, expiresAt: Date.now() + IMAGE_URL_TTL * 1000 };
+      return resolveStoredImagePreview(reference, object, size);
     },
   });
   const data = query.data;

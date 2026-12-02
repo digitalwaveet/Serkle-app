@@ -29,6 +29,18 @@ export async function signImageObject(bucket: ImageBucket, path: string, downloa
   if (error || !data?.signedUrl) throw new Error('Image unavailable or access expired');
   return data.signedUrl;
 }
+
+export async function resolveStoredImagePreview(reference: string, object: NonNullable<ReturnType<typeof imageObject>>, size: ImageSize) {
+  const asset = await loadImageAsset(reference);
+  if (asset && asset.status !== 'ready') {
+    return { url: '', asset, pending: asset.status !== 'failed', failed: asset.status === 'failed', expiresAt: 0 };
+  }
+  const path = asset ? asset.variants[size]?.path : object.path;
+  // Registered images use their generated preview, never the original implicitly.
+  if (!path) throw new Error('Image preview unavailable');
+  const url = await signImageObject(object.bucket, path);
+  return { url, asset, pending: false, failed: false, expiresAt: Date.now() + IMAGE_URL_TTL * 1000 };
+}
 export async function requestImageRecovery(id: string) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to retry this upload');
